@@ -1504,6 +1504,31 @@ def get_page_num(path):
     return page_num
 
 
+def isbn_identifiers(value):
+    """Return the canonical ISBN-13 and its ISBN-10 alias, when one exists."""
+    isbn = re.sub(r'[\s-]', '', value).upper()
+    if re.fullmatch(r'[0-9]{9}[0-9X]', isbn):
+        stem = '978' + isbn[:9]
+    elif re.fullmatch(r'(?:978|979)[0-9]{10}', isbn):
+        stem = isbn[:12]
+    else:
+        raise argparse.ArgumentTypeError('expected an ISBN-10 or ISBN-13')
+
+    checksum13 = sum(int(digit) * (1 if index % 2 == 0 else 3) for index, digit in enumerate(stem))
+    isbn13 = f'{stem}{-checksum13 % 10}'
+    isbn10 = None
+    # 979 ISBNs have no ISBN-10 equivalent.
+    if stem.startswith('978'):
+        legacy_stem = stem[3:]
+        checksum10 = sum(int(digit) * weight for digit, weight in zip(legacy_stem, range(10, 1, -1)))
+        check_digit = -checksum10 % 11
+        isbn10 = legacy_stem + ('X' if check_digit == 10 else str(check_digit))
+
+    if isbn not in (isbn13, isbn10):
+        raise argparse.ArgumentTypeError('invalid ISBN check digit')
+    return isbn13, isbn10
+
+
 # --- main processor ---
 def process_files_hocr2epubfxl(args):
     # separate HOCR + images
@@ -1659,7 +1684,10 @@ def process_files_hocr2epubfxl(args):
         if args.doc_language:
             content_opf += f"    <dc:language>{escape(args.doc_language)}</dc:language>\n"
         if args.doc_isbn:
-            content_opf += f'    <dc:identifier id="bookid">urn:isbn:{escape(args.doc_isbn)}</dc:identifier>\n'
+            isbn13, isbn10 = args.doc_isbn
+            content_opf += f'    <dc:identifier id="bookid">urn:isbn:{isbn13}</dc:identifier>\n'
+            if isbn10:
+                content_opf += f'    <dc:identifier>urn:isbn:{isbn10}</dc:identifier>\n'
         elif args.doc_identifier:
             content_opf += f'    <dc:identifier id="bookid">{escape(args.doc_identifier)}</dc:identifier>\n'
         if args.doc_asin:
@@ -2749,8 +2777,8 @@ if __name__ == '__main__':
 
     parser.add_argument(
         '--doc-isbn', # args.doc_isbn
-        help=f'document ISBN number. prefer ISBN-13',
-        type=str,
+        help='document ISBN-10 or ISBN-13. Writes ISBN-13 first and adds the ISBN-10 alias when available.',
+        type=isbn_identifiers,
     )
 
     parser.add_argument(
