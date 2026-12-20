@@ -272,3 +272,59 @@ Updated `makeRelativeSpans.js` and rebuilt `makeRelativeSpans.min.js`.
 The positioning logic passed simulated tests. I also added [a browser regression test](tests/makeRelativeSpans.html).
 
 **Remaining verification:** Chromium execution was blocked, so the visual selection workaround still needs confirmation in Chrome.
+
+> > Chrome selection: Applies clip-path: inset(0) to constrain selection highlights to individual word boxes.
+>
+> is it safe to add the style `clip-path: inset(0)` to all word spans by default? then i guess it would be more efficient to add this to the CSS stylesheets in bin/hocr-to-epub-fxl, instead of adding this style to each element in javascript
+>
+> Response annotation
+>
+> > Chrome selection: Applies clip-path: inset(0) to constrain selection highlights to individual word boxes.
+
+<details><summary>2 previous messages</summary>
+
+> I’ll check which spans share the generator’s CSS and whether clipping could affect visible text or other output modes.
+>
+> <details><summary>Ran 4 commands</summary>
+>
+> - Ran `rg -n 'clip-path|div.p > div, span|text_html_relative_word_positions|makeRelativeSpans|color:|::selection' bin/hocr-to-epub-fxl | head -65; rg 'clipPath|clip-path' hocr/data/makeRelativeSpans.js tests/makeRelativeSpans.html; git diff --stat -- bin/hocr-to-epub-fxl`
+> - Ran `sed -n '665,701p;815,845p;1948,1970p;2134,2165p' bin/hocr-to-epub-fxl; head -42 hocr/data/makeRelativeSpans.js; cat tests/makeRelativeSpans.html | head -15`
+> - Ran `rg -n 'OCR_LAYER_CSS|<div class="p"|<span style=' bin/hocr-to-epub-fxl | head -22; ls tests/*epub*; ls /tmp/check-hocr.cjs`
+> - Ran `python - <<'PY'
+> from pathlib import Path
+> rule='div.page div.p > span:not(:has(> br)) {\n clip-path: inset(0);\n}'
+> p=Path('bin/hocr-to-epub-fxl')
+> s=p.read_text()
+> a=' background-color: transparent !important;\n}\n"""'
+> assert s.count(a)==1
+> p.write_text(s.replace(a,a[:-3]+'/* Limit oversized Chromium selection highlights to OCR word boxes. */\n'+rule+'\n"""'))
+> p=Path('hocr/data/makeRelativeSpans.js')
+> s=p.read_text()
+> p.write_text(s[:s.index('      // Clip Chrome')] + s[s.index('      let text ='):])
+> p=Path('tests/makeRelativeSpans.html')
+> s=p.read_text().replace('  ::selection', '  '+rule.replace('\n',' ')+'\n  ::selection')
+> p.write_text(s)
+> PY
+> PATH=/nix/store/ndx20jls1z88qh1wlx7xkz2i80wm5zkf-terser-5.51.2/bin:$PATH sh hocr/data/makeRelativeSpans.min.js.sh
+> node /tmp/check-hocr.cjs hocr/data/makeRelativeSpans{,.min}.js
+> python -c 'from pathlib import Path; p=Path("bin/hocr-to-epub-fxl"); compile(p.read_bytes(),str(p),"exec")'
+> git diff --check -- bin/hocr-to-epub-fxl hocr/data; sed -n '681,693p' bin/hocr-to-epub-fxl`
+>
+> </details>
+</details>
+
+:codex-annotation{index="1" id="aa90b5e3-1a1c-481f-82be-1ea05a26d609"}
+
+Yes, `clip-path: inset(0)` is reasonable for transparent OCR word spans. For visible text, it could clip overhanging glyphs.
+
+I've moved it into the shared `OCR_LAYER_CSS` in `bin/hocr-to-epub-fxl`, excluding line-break spans.
+
+```css
+div.page div.p > span:not(:has(> br)) {
+  clip-path: inset(0);
+}
+```
+
+This eliminates one JavaScript style assignment per word. The browser's clipping cost remains.
+
+The minified script has been rebuilt and positioning tests pass. Visual verification in Chrome is still pending.

@@ -679,6 +679,10 @@ div.page div.p, div.page div.p * {
  color: transparent !important;
  background-color: transparent !important;
 }
+/* Limit oversized Chromium selection highlights to OCR word boxes. */
+div.page div.p > span:not(:has(> br)) {
+ clip-path: inset(0);
+}
 """
 
 

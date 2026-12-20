@@ -30,9 +30,6 @@ function makeRelativeSpans(joinLines=1, addSoftHyphens=1) {
       words.push({span, x, y});
       style.left = style.top = "0px";
 
-      // Clip Chrome's selection highlight to the displaced word's own box.
-      style.clipPath = "inset(0)";
-
       let text = span.textContent.replace(/\xa0$/, "");
       while (joinLines && isBreak(spans[i + 1]) && spans[i + 2] &&
              !isBreak(spans[i + 2]) && text.endsWith("-") && !text.endsWith(" -")) {
