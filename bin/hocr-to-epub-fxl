@@ -830,6 +830,11 @@ def get_text_data_xhtml(
     html_buf.write(' div.page { filter: invert() hue-rotate(180deg); }\n')
     html_buf.write('}\n')
 
+    # enable darkmode via darkreader
+    html_buf.write(':root[data-darkreader-scheme="dark"] div.page {\n')
+    html_buf.write(' filter: invert() hue-rotate(180deg);\n')
+    html_buf.write('}\n')
+
     # monospace fonts have an average character aspect ratio of 6:10
     # https://stackoverflow.com/a/19114963/10440128
     # for cross-platform consistent font-width, we would need to define a font-face with a font file (woff2)
@@ -2135,6 +2140,12 @@ def process_files_hocr2epubfxl(args):
         # html_buf.write(b' div.page { filter: invert(); }\n')
         html_buf.write(b' div.page { filter: invert() hue-rotate(180deg); }\n')
         html_buf.write(b'}\n')
+
+        # enable darkmode via darkreader
+        html_buf.write(b':root[data-darkreader-scheme="dark"] div.page {\n')
+        html_buf.write(b' filter: invert() hue-rotate(180deg);\n')
+        html_buf.write(b'}\n')
+
         html_buf.write(b'div.p, div.p > div, span {\n')
         html_buf.write(b' font-family: monospace;\n')
         html_buf.write(b' font-variant-ligatures: none;\n')
