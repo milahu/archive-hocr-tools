@@ -92,3 +92,67 @@ Updated both files so left and right arrow keys navigate pages even after clicki
 Regenerate your ebook to apply the fix. Single-page and two-page navigation use the existing reader controls.
 
 Python syntax and JavaScript handler tests passed. Full browser verification remains unconfirmed because Chromium was blocked by the sandbox.
+
+> yes! now that works.
+>
+> related feature request:
+>
+> the ebook reader should also work with the "left hand" arrow keys
+>
+> - E = up = scroll up on this page
+> - D = down = scroll down on this page
+> - S = left = go to the previous page
+> - F = right = go to the next page
+
+<details><summary>2 previous messages</summary>
+
+> I’ll add E, D, S, and F to both the reader and the iframe, and check that typing in a field won’t trigger navigation.
+>
+> <details><summary>Edited 2 files, explored a file, a search, ran a command</summary>
+>
+> <details><summary>Explored a file, a search</summary>
+>
+> - Read `./bin/hocr-to-epub-fxl`
+> - Searched for `READER_KEYS` in `hocr-to-epub-fxl`
+>
+> </details>
+>
+> - Wrote `./bin/hocr-to-epub-fxl` (+10 -1)
+> - Wrote `./hocr/data/svg-ebook-reader.html` (+19 -7)
+>
+> - Ran `python -m py_compile bin/hocr-to-epub-fxl && node <<'JS'
+> const fs=require('fs'),vm=require('vm'),assert=require('assert')
+> const read=f=>fs.readFileSync(f,'utf8')
+> const r=read('hocr/data/svg-ebook-reader.html')
+> const c=read('bin/hocr-to-epub-fxl').split('READER_KEYS = """')[1].split('CDATA[')[1].split('// ]]>')[0]
+> let page=2,y=100
+> function context(){let window={addEventListener:(k,f)=>window[k]=f};return {window,document:window}}
+> let a=context(),b=context()
+> Object.assign(a,{viewer:{querySelectorAll:()=>[{contentWindow:b.window}]},prevPage:()=>page--,nextPage:()=>page++})
+> Object.assign(b.window,{name:'page2',parent:a.window,scrollBy:({top})=>y+=top})
+> for(let [x,z] of [[a,b],[b,a]])x.window.postMessage=data=>x.window.message({source:z.window,data})
+> vm.runInNewContext(c,b)
+> vm.runInNewContext(r.slice(r.indexOf('function turnPage'),r.indexOf('// Sync scrolling'))+r.slice(r.indexOf('window.addEventListener("message"'),r.lastIndexOf('// ]]>')),a)
+> for(let w of [a.window,b.window]){
+> for(let [key,p,t] of [['e',2,50],['D',2,100],['s',1,100],['f',2,100],['ArrowLeft',1,100],['ArrowRight',2,100]]){w.keydown({key,target:{closest:()=>null},preventDefault(){}});assert.deepEqual([page,y],[p,t])}
+> for(let key of 'esdf')for(let e of [{ctrlKey:true},{target:{closest:()=>true}}])w.keydown({key,target:{closest:()=>null},...e})
+> }
+> console.log('Passed both focus contexts')
+> JS
+> git diff --check -- hocr/data/svg-ebook-reader.html`
+>
+> </details>
+</details>
+
+Added left-hand navigation shortcuts for both the reader and the focused page iframe.
+
+| Key | Action |
+|---|---|
+| **E** | Scroll up |
+| **D** | Scroll down |
+| **S** | Previous page |
+| **F** | Next page |
+
+The existing arrow keys remain available. Shortcuts are disabled while typing in input fields or using modifier keys.
+
+Regenerate your ebook to apply the changes. JavaScript handler tests passed, though browser testing remains unverified.

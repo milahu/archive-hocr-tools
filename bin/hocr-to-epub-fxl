@@ -577,11 +577,20 @@ READER_KEYS = """
 // <![CDATA[
 if (window.parent !== window && (window.name === "page1" || window.name === "page2")) {
   document.addEventListener("keydown", (event) => {
-    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    const key = event.key.toLowerCase();
+    if (!["arrowleft", "arrowright", "s", "f", "e", "d"].includes(key)) return;
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.target.isContentEditable || event.target.closest("input, textarea, select")) return;
     event.preventDefault();
+    if (key === "e" || key === "d") {
+      window.scrollBy({top: key === "e" ? -50 : 50, behavior: "smooth"});
+      return;
+    }
     window.parent.postMessage({type: "iframe-page-key", key: event.key}, "*");
+  });
+  window.addEventListener("message", (event) => {
+    if (event.source !== window.parent || event.data?.type !== "reader-scroll") return;
+    window.scrollBy({top: event.data.up ? -50 : 50, behavior: "smooth"});
   });
 }
 // ]]>
