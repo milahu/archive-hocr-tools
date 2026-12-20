@@ -743,6 +743,49 @@ div.page div.p > span:not(:has(> br)) {
 """
 
 
+def ocr_layer_css(relative):
+    html_buf = io.StringIO()
+    # div.p = paragraph
+    html_buf.write(OCR_LAYER_CSS)
+    html_buf.write('div.p {\n')
+    if relative:
+        html_buf.write(' position: absolute;\n')
+        html_buf.write(' white-space: nowrap;\n')
+    html_buf.write('}\n')
+
+    # div = line
+    # span = word
+    html_buf.write('div.p > div, span {\n')
+    html_buf.write(' display: inline;\n')
+    # html_buf.write(' display: inline-block;\n') # for transform:scaleX(...)
+    if relative:
+        html_buf.write(' position: relative;\n')
+    else:
+        html_buf.write(' position: absolute;\n')
+    # html_buf.write(' font-family: sans-serif;\n')
+    # html_buf.write(' font-family: monospace;\n') # simplify scale_w calculation
+    html_buf.write(' white-space: nowrap;\n')
+    html_buf.write(' line-height: 1;\n')
+    html_buf.write(' transform-origin: left center;\n')
+    if relative:
+        html_buf.write(' vertical-align: top;\n')
+    html_buf.write('}\n')
+
+    return html_buf.getvalue()
+
+
+def relative_spans_js():
+    html_buf = io.StringIO()
+    # define function makeRelativeSpans
+    makeRelativeSpans_js_str = importlib.resources.read_text("hocr", "data/makeRelativeSpans.min.js")
+    html_buf.write(makeRelativeSpans_js_str + "\n")
+    # TODO expose the parameters joinLines and addSoftHyphens to the GUI
+    html_buf.write("let joinLines = 1;\n")
+    html_buf.write("let addSoftHyphens = 1;\n")
+    html_buf.write("document.addEventListener('DOMContentLoaded', () => makeRelativeSpans(joinLines, addSoftHyphens));\n")
+    return html_buf.getvalue()
+
+
 def get_text_data_xhtml(
         hocrfile,
         page,
@@ -867,31 +910,7 @@ def get_text_data_xhtml(
     # html_buf.write(' div.page > img.page { filter: invert(); }\n')
     # html_buf.write('}\n')
 
-    # div.p = paragraph
-    html_buf.write(OCR_LAYER_CSS)
-    html_buf.write('div.p {\n')
-    if args.text_html_relative_word_positions:
-        html_buf.write(' position: absolute;\n')
-        html_buf.write(' white-space: nowrap;\n')
-    html_buf.write('}\n')
-
-    # div = line
-    # span = word
-    html_buf.write('div.p > div, span {\n')
-    html_buf.write(' display: inline;\n')
-    # html_buf.write(' display: inline-block;\n') # for transform:scaleX(...)
-    if args.text_html_relative_word_positions:
-        html_buf.write(' position: relative;\n')
-    else:
-        html_buf.write(' position: absolute;\n')
-    # html_buf.write(' font-family: sans-serif;\n')
-    # html_buf.write(' font-family: monospace;\n') # simplify scale_w calculation
-    html_buf.write(' white-space: nowrap;\n')
-    html_buf.write(' line-height: 1;\n')
-    html_buf.write(' transform-origin: left center;\n')
-    if args.text_html_relative_word_positions:
-        html_buf.write(' vertical-align: top;\n')
-    html_buf.write('}\n')
+    html_buf.write(ocr_layer_css(args.text_html_relative_word_positions))
 
     # invert image colors in dark mode
     html_buf.write('@media (prefers-color-scheme: dark) {\n')
@@ -1037,13 +1056,7 @@ def get_text_data_xhtml(
     if not args.text_html_relative_word_positions:
         html_buf.write('<script type="application/javascript" class="pragma-once">\n')
         html_buf.write('// <![CDATA[\n')
-        # define function makeRelativeSpans
-        makeRelativeSpans_js_str = importlib.resources.read_text("hocr", "data/makeRelativeSpans.min.js")
-        html_buf.write(makeRelativeSpans_js_str + "\n")
-        # TODO expose the parameters joinLines and addSoftHyphens to the GUI
-        html_buf.write("let joinLines = 1;\n")
-        html_buf.write("let addSoftHyphens = 1;\n")
-        html_buf.write("document.addEventListener('DOMContentLoaded', () => makeRelativeSpans(joinLines, addSoftHyphens));\n")
+        html_buf.write(relative_spans_js())
         # define constants for fitToWidth: pageBase, pageWidth, pageHeight
         html_buf.write(f'const pageBase="{page_base}",pageWidth={page_w},pageHeight={page_h};\n')
         if args.debug:
@@ -2195,19 +2208,7 @@ def process_files_hocr2epubfxl(args):
         html_buf.write(b' margin: 0;\n')
         html_buf.write(b' user-select: none;\n')
         html_buf.write(b'}\n')
-        html_buf.write(OCR_LAYER_CSS.encode("ascii"))
-        html_buf.write(b'div.p {\n')
-        html_buf.write(b' position: absolute;\n')
-        html_buf.write(b' white-space: nowrap;\n')
-        html_buf.write(b'}\n')
-        html_buf.write(b'div.p > div, span {\n')
-        html_buf.write(b' display: inline;\n')
-        html_buf.write(b' position: relative;\n')
-        html_buf.write(b' white-space: nowrap;\n')
-        html_buf.write(b' line-height: 1;\n')
-        html_buf.write(b' transform-origin: left center;\n')
-        html_buf.write(b' vertical-align: top;\n')
-        html_buf.write(b'}\n')
+        html_buf.write(ocr_layer_css(args.text_html_relative_word_positions).encode("ascii"))
         html_buf.write(b'@media (prefers-color-scheme: dark) {\n')
         # TODO why not `hue-rotate(180deg)`
         # html_buf.write(b' div.page { filter: invert(); }\n')
@@ -2260,6 +2261,10 @@ def process_files_hocr2epubfxl(args):
         html_buf.write(b" }\n")
         html_buf.write(b"}\n")
         html_buf.write(b"</style>\n")
+        if args.text_format == "xhtml" and not args.text_html_relative_word_positions:
+            html_buf.write(b'<script type="application/javascript">\n// <![CDATA[\n')
+            html_buf.write(relative_spans_js().encode("utf8"))
+            html_buf.write(b'// ]]>\n</script>\n')
         html_buf.write(b"</head>\n")
         html_buf.write(b"<body>\n")
         # xml_header = b'<?xml version="1.0" encoding="UTF-8"?>\n'
