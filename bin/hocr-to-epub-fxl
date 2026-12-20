@@ -571,6 +571,24 @@ def try_process_page(hocrfile, args):
         return (False, (e, tb))
 
 
+# Local file URLs can prevent the reader from accessing the iframe document.
+READER_KEYS = """
+<script type="application/javascript">
+// <![CDATA[
+if (window.parent !== window && (window.name === "page1" || window.name === "page2")) {
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.target.isContentEditable || event.target.closest("input, textarea, select")) return;
+    event.preventDefault();
+    window.parent.postMessage({type: "iframe-page-key", key: event.key}, "*");
+  });
+}
+// ]]>
+</script>
+"""
+
+
 def get_text_data_svg(
         hocrfile,
         page,
@@ -666,6 +684,7 @@ def get_text_data_svg(
                 svg_buf.write('</text>\n')
         if not args.text_svg_split_lines:
             svg_buf.write('</text>\n')
+    svg_buf.write(READER_KEYS)
     svg_buf.write('</svg>\n')
     svg_data = svg_buf.getvalue().encode("utf-8")
     del svg_buf
@@ -1000,6 +1019,7 @@ def get_text_data_xhtml(
         html_buf.write('// ]]>\n')
         html_buf.write("</script>\n")
 
+    html_buf.write(READER_KEYS)
     html_buf.write('</head>\n')
     html_buf.write('<body>\n')
     page_class_list = ["page"]
@@ -1978,6 +1998,7 @@ def process_files_hocr2epubfxl(args):
         html_buf.write('    });\n')
         html_buf.write('    // ]]>\n')
         html_buf.write('  </script>\n')
+        html_buf.write(READER_KEYS)
         html_buf.write('</head>\n')
         html_buf.write('<body>\n')
         html_buf.write('<main>\n')
