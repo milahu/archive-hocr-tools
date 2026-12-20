@@ -576,13 +576,42 @@ READER_KEYS = """
 <script type="application/javascript">
 // <![CDATA[
 if (window.parent !== window && (window.name === "page1" || window.name === "page2")) {
+  // Local file frames may have opaque origins. Report the full scaled height
+  // so the reader can scroll both pages without accessing their DOMs.
+  if (location.search === "?spread") {
+    function fitSpreadPage() {
+      const root = document.documentElement;
+      const svg = root.localName === "svg";
+      const page = svg ? root : document.querySelector("div.page");
+      if (!page) return;
+      const width = svg ? root.viewBox.baseVal.width : page.offsetWidth;
+      const height = svg ? root.viewBox.baseVal.height : page.offsetHeight;
+      const scale = window.innerWidth / width;
+      root.style.overflow = "hidden";
+      if (svg) {
+        root.style.width = "100%";
+        root.style.height = `${height * scale}px`;
+      } else {
+        document.body.style.overflow = "clip";
+        document.body.style.height = `${height * scale}px`;
+        page.style.transform = `scale(${scale})`;
+      }
+      window.parent.postMessage({
+        type: "spread-height", href: location.href, height: Math.ceil(height * scale)
+      }, "*");
+    }
+    window.addEventListener("load", fitSpreadPage);
+    window.addEventListener("resize", fitSpreadPage);
+  }
   document.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
-    if (!["arrowleft", "arrowright", "s", "f", "e", "d"].includes(key)) return;
+    const vertical = key === "arrowup" || key === "arrowdown";
+    if (!(vertical && location.search === "?spread") &&
+        !["arrowleft", "arrowright", "s", "f", "e", "d"].includes(key)) return;
     if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.target.isContentEditable || event.target.closest("input, textarea, select")) return;
     event.preventDefault();
-    if (key === "e" || key === "d") {
+    if (location.search !== "?spread" && (key === "e" || key === "d")) {
       window.scrollBy({top: key === "e" ? -50 : 50, behavior: "smooth"});
       return;
     }
@@ -1023,8 +1052,9 @@ def get_text_data_xhtml(
         else:
             fitToWidth_js_str = importlib.resources.read_text("hocr", "data/fitToWidth.min.js")
         html_buf.write(fitToWidth_js_str)
+        html_buf.write('if (window.parent === window || location.search !== "?spread") {\n')
         html_buf.write('window.addEventListener("load", fitToWidth);\n')
-        html_buf.write('window.addEventListener("resize", fitToWidth);\n')
+        html_buf.write('window.addEventListener("resize", fitToWidth);\n}\n')
         html_buf.write('// ]]>\n')
         html_buf.write("</script>\n")
 
