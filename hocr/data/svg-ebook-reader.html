@@ -117,7 +117,7 @@
   <button id="nextPage">Next</button>
   <input type="number" id="pageNumber" min="1" value="1"/>
   <span id="totalPages"></span>
-  <button id="toggleMode">Two-Page Mode</button>
+  <button id="toggleMode">Spread</button>
   <a href="OEBPS/allpages.xhtml">All Pages</a>
   <a href="OEBPS/fulltext.xhtml">Full Text</a>
 </div>
@@ -228,7 +228,7 @@
 
   function updateMode() {
     viewer.className = twoPageMode ? 'two-page' : 'single-page';
-    toggleBtn.textContent = twoPageMode ? 'Single-Page Mode' : 'Two-Page Mode';
+    toggleBtn.textContent = twoPageMode ? 'Page' : 'Spread';
     loadPages();
   }
 
