@@ -1,0 +1,39 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Relative OCR word positions and selection</title>
+<style>
+  .page { position: relative; transform: scale(.85); transform-origin: top left }
+  .p { font: 16px monospace }
+  span { position: absolute; line-height: 1 }
+  div.page div.p > span:not(:has(> br)) {  clip-path: inset(0); }
+  ::selection { background: gold }
+</style>
+<script src="../hocr/data/makeRelativeSpans.js"></script>
+<p id="result">Checking word positions…</p>
+<p>The gold highlight should hug each word, leaving the space between rows clear.
+Try searching for “across lines”.</p>
+<div class="page" style="width:600px;height:250px">
+  <div class="p" style="left:20.5px;top:15px">
+    <span style="left:20.5px;top:15px;font-size:23px;transform:scaleX(.9)">Search&nbsp;</span>
+    <span style="left:120px;top:15.5px;font-size:19.5px">across</span><span><br></span>
+    <span style="left:20.5px;top:110px;font-size:20px">lines</span>
+    <span style="left:117.5px;top:109px;font-size:22px">without</span>
+    <span style="left:240px;top:110px;font-size:17px">drift</span><span><br><br></span>
+  </div>
+</div>
+<script>
+  const page = document.querySelector(".page");
+  const targets = Array.from(page.querySelectorAll("span[style]"), span =>
+    [span, parseFloat(span.style.left), parseFloat(span.style.top)]);
+  makeRelativeSpans();
+  const origin = page.getBoundingClientRect();
+  const errors = targets.filter(([span, x, y]) => {
+    const rect = span.getBoundingClientRect();
+    return Math.abs(rect.left - origin.left - x * .85) > .05 ||
+           Math.abs(rect.top - origin.top - y * .85) > .05;
+  });
+  document.getElementById("result").textContent = errors.length
+    ? "Misplaced words: " + errors.map(([span]) => span.textContent).join(", ")
+    : "All word positions passed.";
+  getSelection().selectAllChildren(page.querySelector(".p"));
+</script>
