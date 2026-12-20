@@ -672,6 +672,16 @@ def get_text_data_svg(
     return svg_data
 
 
+# Override Dark Reader's temporary !important colors during page load.
+# Cover the paragraph, line boxes, words and any nested formatting.
+OCR_LAYER_CSS = """
+div.page div.p, div.page div.p * {
+ color: transparent !important;
+ background-color: transparent !important;
+}
+"""
+
+
 def get_text_data_xhtml(
         hocrfile,
         page,
@@ -797,6 +807,7 @@ def get_text_data_xhtml(
     # html_buf.write('}\n')
 
     # div.p = paragraph
+    html_buf.write(OCR_LAYER_CSS)
     html_buf.write('div.p {\n')
     if args.text_html_relative_word_positions:
         html_buf.write(' position: absolute;\n')
@@ -812,8 +823,6 @@ def get_text_data_xhtml(
         html_buf.write(' position: relative;\n')
     else:
         html_buf.write(' position: absolute;\n')
-    # transparent text layer
-    html_buf.write(' color: transparent;\n')
     # html_buf.write(' font-family: sans-serif;\n')
     # html_buf.write(' font-family: monospace;\n') # simplify scale_w calculation
     html_buf.write(' white-space: nowrap;\n')
@@ -2122,6 +2131,7 @@ def process_files_hocr2epubfxl(args):
         html_buf.write(b' margin: 0;\n')
         html_buf.write(b' user-select: none;\n')
         html_buf.write(b'}\n')
+        html_buf.write(OCR_LAYER_CSS.encode("ascii"))
         html_buf.write(b'div.p {\n')
         html_buf.write(b' position: absolute;\n')
         html_buf.write(b' white-space: nowrap;\n')
@@ -2129,7 +2139,6 @@ def process_files_hocr2epubfxl(args):
         html_buf.write(b'div.p > div, span {\n')
         html_buf.write(b' display: inline;\n')
         html_buf.write(b' position: relative;\n')
-        html_buf.write(b' color: transparent;\n')
         html_buf.write(b' white-space: nowrap;\n')
         html_buf.write(b' line-height: 1;\n')
         html_buf.write(b' transform-origin: left center;\n')
