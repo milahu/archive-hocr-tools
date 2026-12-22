@@ -56,6 +56,7 @@ import math
 import json
 import base64
 import argparse
+import glob
 import mimetypes
 import zipfile
 import datetime
@@ -1781,7 +1782,7 @@ def process_files_hocr2epubfxl(args):
     for f in args.infiles:
         ext = os.path.splitext(f)[1].lower().lstrip(".")
         if ext in hocrfile_extensions:
-            hocrfiles.append(f)
+            hocrfiles.append(os.fspath(f))
         elif is_image_path(f):
             imgfiles.append(f)
         else:
@@ -2603,6 +2604,7 @@ if __name__ == '__main__':
         nargs='+',
         help=' '.join([
             'Filenames to read.',
+            'Pass a glob pattern like "090-ocr/*.hocr" to read matching files in alphabetical order.',
             'Either a list of hocr files:',
             '1.hocr 2.hocr 3.hocr.',
             'Or a list of hocr and image files:',
@@ -3151,6 +3153,17 @@ if __name__ == '__main__':
     )
 
     args = parser.parse_args()
+
+    infiles = []
+    for pattern in args.infiles:
+        if glob.has_magic(pattern) and not Path(pattern).is_file():
+            matches = sorted(path for path in map(Path, glob.iglob(pattern)) if path.is_file())
+            if not matches:
+                parser.error(f"No files matched {pattern!r}")
+            infiles.extend(matches)
+        else:
+            infiles.append(Path(pattern))
+    args.infiles = infiles
 
     assert 0.01 <= args.scale <= 100
     if args.scale == int(args.scale):
