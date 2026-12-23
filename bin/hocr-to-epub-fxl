@@ -842,6 +842,8 @@ def get_text_data_xhtml(
         html_buf.write(f'<!-- canonical URL of this file -->\n')
         html_buf.write(f'<link rel="canonical" href="{canonical_url}"/>\n')
 
+    html_buf.write(xhtml_source_metadata(args))
+
     # TODO refactor html style
     html_buf.write('<style type="text/css">\n')
 
@@ -1619,6 +1621,13 @@ def escape_attr(value):
     })
 
 
+def xhtml_source_metadata(args):
+    return "".join(
+        f'<meta name="DC.source" content="{escape_attr(url)}"/>\n'
+        for url in args.source_url
+    )
+
+
 def generate_xhtml_metadata(
         args,
         # path to the generated XHTML file
@@ -1656,6 +1665,9 @@ def generate_xhtml_metadata(
 
     # Generator
     meta("generator", GENERATOR_NAME)
+
+    for url in args.source_url:
+        meta("DC.source", url)
 
     if args.doc_modified:
         lines.append(f'<!-- DCTERMS.modified: when was this file generated -->')
@@ -1898,6 +1910,15 @@ def process_files_hocr2epubfxl(args):
 
         # set metadata
         metadata_xml = ""
+        package_attrs = ""
+        if args.canonical_url_base:
+            package_attrs += ' id="package-document"\n'
+            package_attrs += ' prefix="iana: https://www.iana.org/assignments/relation/"\n'
+            opf_url = urllib.parse.urljoin(args.canonical_url_base, "OEBPS/content.opf")
+            opf_url = urllib.parse.quote(opf_url, safe=":/?&=+%;,@!$'()*[]")
+            metadata_xml += f'<link rel="iana:canonical" refines="#package-document" href="{escape_attr(opf_url)}"/>\n'
+        for url in args.source_url:
+            metadata_xml += f'<dc:source>{escape(url)}</dc:source>\n'
         metadata_xml += f'<meta property="rendition:layout">pre-paginated</meta>\n'
         metadata_xml += f'<meta property="rendition:orientation">{args.orientation}</meta>\n'
         if args.doc_title:
@@ -2014,6 +2035,7 @@ def process_files_hocr2epubfxl(args):
             " xmlns='http://www.idpf.org/2007/opf'\n"
             # <dc:identifier id="bookid">
             " unique-identifier='bookid'\n"
+            f"{package_attrs}"
             ">\n"
             "  <metadata xmlns:dc='http://purl.org/dc/elements/1.1/'>\n"
             f"{metadata_xml}"
@@ -2039,6 +2061,11 @@ def process_files_hocr2epubfxl(args):
         html_buf.write('<!DOCTYPE html>\n')
         html_buf.write('<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">\n')
         html_buf.write('<head>\n')
+        if args.canonical_url_base:
+            nav_url = urllib.parse.urljoin(args.canonical_url_base, "OEBPS/nav.xhtml")
+            nav_url = urllib.parse.quote(nav_url, safe=":/?&=+%;,@!$'()*[]")
+            html_buf.write(f'  <link rel="canonical" href="{escape_attr(nav_url)}"/>\n')
+        html_buf.write(xhtml_source_metadata(args))
         html_buf.write(viewport_meta())
         html_buf.write('  <title>Table of Contents</title>\n')
         html_buf.write('  <style>\n')
@@ -2438,6 +2465,9 @@ def process_files_hocr2epubfxl(args):
                 b"".join(map(lambda s: repr(s).encode("utf8") + b",\n", appended_page_path_list)) +
                 b"];"
             )
+        )
+        reader_html_data = reader_html_data.replace(
+            b"</head>", xhtml_source_metadata(args).encode("utf8") + b"</head>", 1
         )
         # set metadata: title
         replacement = b"<title>" + args.doc_title.encode("utf8") + b"</title>"
@@ -3162,6 +3192,14 @@ if __name__ == '__main__':
         help=f'canonical URL of the root directory path',
         default="",
         type=str,
+    )
+
+    parser.add_argument(
+        '--source-url',
+        metavar='URL',
+        help='source URL for EPUB and XHTML metadata (repeat for multiple sources)',
+        action='append',
+        default=[],
     )
 
     parser.add_argument(
