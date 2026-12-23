@@ -787,6 +787,12 @@ def relative_spans_js():
     return html_buf.getvalue()
 
 
+def viewport_meta(width=0, height=0):
+    if width == 0 or height == 0:
+        return f'<meta name="viewport" content="width=device-width, initial-scale=1"/>\n'
+    return f'<meta name="viewport" content="width={width}, height={height}, initial-scale=1"/>\n'
+
+
 def get_text_data_xhtml(
         hocrfile,
         page,
@@ -823,6 +829,7 @@ def get_text_data_xhtml(
     # TODO set metadata: lang
     html_buf.write(f'<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">\n')
     html_buf.write('<head>\n')
+    html_buf.write(viewport_meta(page_w, page_h))
     # set metadata: title
     html_buf.write(f'<title>{escape(args.doc_title)} (page {page_num})</title>\n')
     html_buf.write(f'<meta name="generator" content="{GENERATOR_NAME}" />\n')
@@ -1839,13 +1846,27 @@ def process_files_hocr2epubfxl(args):
         manifest_items, spine_items = [], []
         page_basenames = [get_page_base(f) for f in hocrfiles]
         text_media_type = media_type_by_text_format[args.text_format]
+        portrait_pages = make_filter_page(args.portrait_pages)
+        landscape_pages = make_filter_page(args.landscape_pages)
+
+        def page_itemref(item_id, page_num):
+            portrait = portrait_pages(page_num)
+            landscape = landscape_pages(page_num)
+            if portrait and landscape:
+                raise ValueError(f"page {page_num} selected for both portrait and landscape")
+            properties = ""
+            if portrait or landscape:
+                orientation = "portrait" if portrait else "landscape"
+                properties = f" properties='rendition:orientation-{orientation}'"
+            return f"<itemref idref='{item_id}'{properties}/>"
+
         page_filename_list = []
         for i, base in enumerate(page_basenames):
             page_filename_list.append(f"{base}.{args.text_format}")
             # properties='scripted': the item file contains <script>
             manifest_items.append(f"<item id='page{i+1}' href='{base}.{args.text_format}' media-type='{text_media_type}' properties='scripted'/>")
-            spine_items.append(f"<itemref idref='page{i+1}'/>")
             page_num = get_page_num(base)
+            spine_items.append(page_itemref(f"page{i+1}", page_num))
             image_format = get_image_format(page_num, args)
             manifest_items.append(f"<item id='img{i+1}' href='images/{base}.{image_format}' media-type='image/{image_format}'/>")
         if args.append_pages:
@@ -1865,7 +1886,7 @@ def process_files_hocr2epubfxl(args):
                 if page_media_type is None:
                     raise ValueError(f"bad file extension of appended page {src_path!r}: page_ext={page_ext!r} not in {media_type_by_text_format.keys()}")
                 manifest_items.append(f"<item id='page{page_num}' href='{dst_path}' media-type='{page_media_type}'/>")
-                spine_items.append(f"<itemref idref='page{page_num}'/>")
+                spine_items.append(page_itemref(f"page{page_num}", page_num))
             del page_filename_set
 
         # add files to manifest
@@ -1877,6 +1898,8 @@ def process_files_hocr2epubfxl(args):
 
         # set metadata
         metadata_xml = ""
+        metadata_xml += f'<meta property="rendition:layout">pre-paginated</meta>\n'
+        metadata_xml += f'<meta property="rendition:orientation">{args.orientation}</meta>\n'
         if args.doc_title:
             metadata_xml += f'<dc:title id="book-title">{escape(args.doc_title)}</dc:title>\n'
             metadata_xml += '<meta refines="#book-title" property="title-type">main</meta>\n'
@@ -2016,6 +2039,7 @@ def process_files_hocr2epubfxl(args):
         html_buf.write('<!DOCTYPE html>\n')
         html_buf.write('<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">\n')
         html_buf.write('<head>\n')
+        html_buf.write(viewport_meta())
         html_buf.write('  <title>Table of Contents</title>\n')
         html_buf.write('  <style>\n')
         html_buf.write('    body {\n')
@@ -2178,8 +2202,7 @@ def process_files_hocr2epubfxl(args):
         html_buf.write(b'<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">\n')
         html_buf.write(b"<head>\n")
 
-        # TODO why?
-        # html_buf.write(b'<meta name="viewport" content="width=device-width, initial-scale=1">\n')
+        html_buf.write(viewport_meta().encode("ascii"))
 
         # set metadata
         html_buf.write(generate_xhtml_metadata(args, html_path, cover_image_path).encode("utf8"))
@@ -2693,6 +2716,21 @@ if __name__ == '__main__':
         default="all",
         type=str,
     )
+
+    parser.add_argument(
+        '--orientation', # args.orientation
+        '--rendition-orientation',
+        choices=('portrait', 'landscape', 'auto'), default='portrait',
+        help='EPUB reading orientation (default: portrait)',
+    )
+
+    # args.portrait_pages
+    # args.landscape_pages
+    for orientation in ('portrait', 'landscape'):
+        parser.add_argument(
+            f'--{orientation}-pages', metavar='PAGE_SPEC', default='none',
+            help=f'force {orientation} orientation for pages selected as in --pages',
+        )
 
     parser.add_argument(
         '--page-mode', # args.page_mode
