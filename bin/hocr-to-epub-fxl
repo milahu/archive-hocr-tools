@@ -2041,7 +2041,7 @@ def process_files_hocr2epubfxl(args):
             f"{metadata_xml}"
             "  </metadata>\n"
             "  <manifest>\n"
-            '    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>\n'
+            '    <item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav scripted"/>\n'
             f"    {'\n    '.join(manifest_items)}\n"
             "  </manifest>\n"
             "  <spine>\n"
